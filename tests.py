@@ -1,4 +1,4 @@
-from functions.files_management import run_python_file
+from functions import run_python_file
 
 
 def test():
