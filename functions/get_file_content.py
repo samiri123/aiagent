@@ -1,5 +1,6 @@
 import os
 from config import FILE_CHARACTER_LIMIT
+from google.genai import types
 
 def get_file_content(working_directory, file_path):
     abs_path_wd = os.path.abspath(working_directory)
@@ -19,3 +20,17 @@ def get_file_content(working_directory, file_path):
         return f"ERROR: File could not be read: {e}"
 
     
+schema_get_file_content = types.FunctionDeclaration(
+    name="get_file_content",
+    description="Reads the files content up to 10000 characters, constrained to the working directory.",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="The file path to read from, relative to the working directory. If not a file Error will be returned.",
+            ),
+        },
+        required=["file_path"]
+    ),
+)
