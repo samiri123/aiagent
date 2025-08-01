@@ -23,21 +23,22 @@ def write_file(working_directory, file_path, content):
     except Exception as e:
         return f"Error: writing to file: {e}"
 
+
 schema_write_file = types.FunctionDeclaration(
     name="write_file",
-    description="Writes the provided content into the file and override the current content, constrained to the working directory. If file does not exists, one will be created inside the working directory",
+    description="Writes content to a file within the working directory. Creates the file if it doesn't exist.",
     parameters=types.Schema(
         type=types.Type.OBJECT,
         properties={
             "file_path": types.Schema(
                 type=types.Type.STRING,
-                description="The file path to override, relative to the working directory. If not a file Error will be returned.",
+                description="Path to the file to write, relative to the working directory.",
             ),
             "content": types.Schema(
                 type=types.Type.STRING,
-                description="The content, which will override the current files content. If successful a success message will be returned.",
+                description="Content to write to the file",
             ),
         },
-        required=["file_path", "content"]
-    )
+        required=["file_path", "content"],
+    ),
 )
