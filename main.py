@@ -6,6 +6,8 @@ from dotenv import load_dotenv
 
 from prompts import system_prompt
 from call_function import call_function, available_functions
+from config import MAX_ITERS
+
 
 def main():
     load_dotenv()
@@ -33,23 +35,22 @@ def main():
     messages = [
         types.Content(role="user", parts=[types.Part(text=user_prompt)]),
     ]
-    
-    counter = 0
-    while counter < 20:  # Fixed: proper loop condition
+
+    iters = 0
+    while True:
+        iters += 1
+        if iters > MAX_ITERS:
+            print(f"Maximum iterations ({MAX_ITERS}) reached.")
+            sys.exit(1)
+
         try:
-            response = generate_content(client, messages, verbose)
-            counter += 1
-            
-            # Fixed: check for response.text properly
-            if response and hasattr(response, 'text') and response.text:
+            final_response = generate_content(client, messages, verbose)
+            if final_response:
                 print("Final response:")
-                print(response.text)
-                break  # Fixed: break out of loop when done
-                
+                print(final_response)
+                break
         except Exception as e:
-            print(f"ERROR: While generating content: {e}")
-            counter += 1
-            break  # Fixed: break on error to prevent infinite loop
+            print(f"Error in generate_content: {e}")
 
 
 def generate_content(client, messages, verbose):
@@ -57,52 +58,38 @@ def generate_content(client, messages, verbose):
         model="gemini-2.0-flash-001",
         contents=messages,
         config=types.GenerateContentConfig(
-            tools=[available_functions], 
-            system_instruction=system_prompt
+            tools=[available_functions], system_instruction=system_prompt
         ),
     )
-    
-    # Fixed: properly handle candidates and add to messages
-    candidates = response.candidates
-    for candidate in candidates:
-        # Fixed: use candidate.content.parts instead of just candidate.content
-        messages.append(types.Content(role="model", parts=candidate.content.parts))
-    
     if verbose:
         print("Prompt tokens:", response.usage_metadata.prompt_token_count)
         print("Response tokens:", response.usage_metadata.candidates_token_count)
 
-    # Check if there are function calls to execute
-    if hasattr(response, 'function_calls') and response.function_calls:
-        function_responses = []
-        for function_call_part in response.function_calls:
-            function_call_result = call_function(function_call_part, verbose)
-            if (
-                not function_call_result.parts
-                or not function_call_result.parts[0].function_response
-            ):
-                raise Exception("empty function call result")
-            
-            # Fixed: add function response as proper Content with user role
-            function_response_content = types.Content(
-                role="user", 
-                parts=[function_call_result.parts[0]]
-            )
-            messages.append(function_response_content)
-            
-            if verbose:
-                print(f"-> {function_call_result.parts[0].function_response.response}")
-            function_responses.append(function_call_result.parts[0])
+    if response.candidates:
+        for candidate in response.candidates:
+            function_call_content = candidate.content
+            messages.append(function_call_content)
 
-        if not function_responses:
-            raise Exception("no function responses generated, exiting.")
-        
-        # Return None to continue the loop
-        return None
-    else:
-        # No function calls, return the response to end the loop
-        return response
+    if not response.function_calls:
+        return response.text
+
+    function_responses = []
+    for function_call_part in response.function_calls:
+        function_call_result = call_function(function_call_part, verbose)
+        if (
+            not function_call_result.parts
+            or not function_call_result.parts[0].function_response
+        ):
+            raise Exception("empty function call result")
+        if verbose:
+            print(f"-> {function_call_result.parts[0].function_response.response}")
+        function_responses.append(function_call_result.parts[0])
+
+    if not function_responses:
+        raise Exception("no function responses generated, exiting.")
+
+    messages.append(types.Content(role="user", parts=function_responses))
 
 
-if __name__ == "__main__":  # Fixed: proper __name__ check
+if __name__ == "__main__":
     main()
